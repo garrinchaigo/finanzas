@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gestor de patrimonio</title>
-<meta name="claude:search" content="Gestor de finanzas personales en euros para anotar cuentas, inversiones, deudas, ingresos y gastos. Calcula patrimonio neto, distribución de activos, tasa de ahorro y rentabilidad, con gráficos, tablas y copia de seguridad en texto.">
+<meta name="claude:search" content="Gestor de finanzas personales en euros para anotar cuentas, inversiones, ingresos y gastos. Calcula patrimonio, distribución de activos, tasa de ahorro y rentabilidad, con gráficos, tablas y copia de seguridad en texto.">
 <style>
 :root{color-scheme:light;--bg:#eef2ef;--card:#fff;--ink:#14302e;--mut:#56706d;--line:#cbd8d4;--acc:#0b6e67;--neg:#b23a2b;--fill:#fff8df;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1c1b;--card:#172927;--ink:#e3eeeb;--mut:#9bb4b0;--line:#304845;--acc:#55c7bb;--neg:#ff8b79;--fill:#2d2c1d}}
@@ -40,6 +40,7 @@ button.main{background:var(--acc);color:var(--card);border-color:var(--acc)}
 svg{width:100%;height:auto;display:block}
 svg text{fill:var(--mut);font-size:11px}
 textarea{min-height:110px}
+th button{border:0;background:none;padding:0;color:inherit}
 #aviso{color:var(--neg);font-weight:600}
 #lock{max-width:340px;margin:auto;padding:48px 14px;display:grid;gap:10px}
 [hidden]{display:none!important}
@@ -49,7 +50,7 @@ textarea{min-height:110px}
 <div id="lock"><h1>Gestor de patrimonio</h1><p id="lt"></p><input type="password" id="pw" aria-label="Contraseña" placeholder="Contraseña"><input type="password" id="pw2" aria-label="Repite la contraseña" placeholder="Repite la contraseña"><button class="main" id="abrir">Entrar</button><p id="lm" role="status"></p><button id="olvido">He olvidado la contraseña: borrar todo</button></div>
 <main hidden>
 <h1>Gestor de patrimonio</h1>
-<p>Rellena los campos de fondo amarillo. Importes en euros; puedes escribir 1.250,50. Empieza por tus cuentas y deudas.</p>
+<p>Rellena los campos de fondo amarillo. Importes en euros; puedes escribir 1.250,50. Empieza por tus cuentas e inversiones.</p>
 <div id="aviso" role="alert"></div>
 <button id="cerrar">Bloquear</button>
 <div class="eq" id="eq"></div>
@@ -78,13 +79,14 @@ const N=(k,l)=>[k,l,'n'],T=(k,l)=>[k,l,'t'],M=['mes','Mes (AAAA-MM)','m'];
 const S={
 cuentas:['Cuentas bancarias',[T('n','Cuenta'),N('v','Saldo')]],
 efectivo:['Efectivo y ahorros',[T('n','Concepto'),N('v','Importe')]],
-valores:['Acciones y ETF',[T('n','Nombre'),N('c','Coste total'),N('v','Valor actual'),N('d','Dividendos cobrados')],'Coste total: lo que pagaste por lo que aún tienes, comisiones incluidas.'],
-cripto:['Criptomonedas',[T('n','Nombre'),N('c','Coste total'),N('v','Valor actual'),N('d','Otros cobros')]],
-otros:['Otros activos',[T('n','Activo'),N('v','Valor estimado')],'Usa el precio al que podrías venderlo, no el que pagaste.'],
-deudas:['Deudas y obligaciones',[T('n','Deuda'),N('v','Pendiente'),N('t','TAE %'),N('q','Cuota mensual')],'La cuota no se resta sola: anótala también como gasto de cada mes.'],
+valores:['Acciones y ETF',[T('n','Nombre'),N('c','Coste total'),N('v','Valor actual'),N('d','Dividendos cobrados'),N('a','Aportación mensual'),['u','','h']],'Una fila por cada acción o ETF. Coste total: todo lo que has pagado por lo que aún tienes.'],
+cripto:['Criptomonedas',[T('n','Nombre'),N('c','Coste total'),N('v','Valor actual'),N('d','Otros cobros'),N('a','Aportación mensual'),['u','','h']]],
 mov:['Ingresos y gastos',[M,['tipo','Tipo','s'],T('n','Concepto'),N('v','Importe')],'No anotes como gasto el dinero que traspasas a ahorro o inversión.'],
-historial:['Meses guardados',[M,N('a','Activos'),N('p','Deudas')]]};
-const CATS=['cuentas','efectivo','valores','cripto','otros'];
+historial:['Meses guardados',[M,N('a','Patrimonio')]]};
+const CATS=['cuentas','efectivo','valores','cripto'];
+let orden={},rorden=['r',-1];
+const fmt=x=>x.toFixed(2).replace('.',',');
+function ordena(k,f){const tp=S[k][1].find(c=>c[0]===f)[2],id=k+f,dir=orden[id]=orden[id]?-orden[id]:tp==='n'?-1:1;D[k].sort((a,b)=>dir*(tp==='n'?n(a[f])-n(b[f]):String(a[f]).localeCompare(String(b[f]),'es')))}
 let D={},guardar=true,mesSel='';
 for(const k in S)D[k]=[];
 const $=id=>document.getElementById(id);
@@ -123,18 +125,18 @@ else{salt=azar(16);const k=await clave(p,salt),old=lee(KEY);if(old){const v=vali
 pass=p;pinta();$('pw').value=$('pw2').value='';$('lock').hidden=true;document.querySelector('main').hidden=false}
 catch(e){$('lm').textContent=g?'Contraseña incorrecta.':'No se ha podido crear la contraseña en este navegador.'}
 b.disabled=false}
-function tabla(k){const[t,cols,nota]=S[k];
-return `<h2>${t}</h2>${nota?`<p>${nota}</p>`:''}<div class="wrap"><table><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${D[k].map((r,i)=>`<tr>${cols.map(([f,l,tp])=>{
+function tabla(k){const[t,todas,nota]=S[k],cols=todas.filter(c=>c[2]!=='h');
+return `<h2>${t}</h2>${nota?`<p>${nota}</p>`:''}<div class="wrap"><table><thead><tr>${cols.map(c=>`<th><button class="th" data-sort="${k}" data-f="${c[0]}">${c[1]} ↕</button></th>`).join('')}<th></th></tr></thead><tbody>${D[k].map((r,i)=>`<tr>${cols.map(([f,l,tp])=>{
 const at=`data-k="${k}" data-i="${i}" data-f="${f}" aria-label="${l}"`;
 if(tp==='s')return `<td><select ${at}>${['Ingreso','Gasto'].map(o=>`<option${r[f]===o?' selected':''}>${o}</option>`).join('')}</select></td>`;
 const mal=(tp==='n'&&isNaN(num(r[f])))||(tp==='m'&&r[f]&&!esMes(r[f]));
 return `<td><input ${at}${mal?' class="bad"':''} value="${esc(r[f])}"${tp==='n'?' inputmode="decimal" placeholder="0"':tp==='m'?' placeholder="AAAA-MM"':' placeholder="Escribe aquí"'}></td>`}).join('')}<td><button data-del="${k}" data-i="${i}">Borrar</button></td></tr>`).join('')||`<tr><td colspan="${cols.length+1}">Sin datos todavía.</td></tr>`}</tbody></table></div><button class="add" data-add="${k}">Añadir fila</button>`}
-function pinta(){$('tablas').innerHTML=Object.keys(S).filter(k=>k!=='historial').map(k=>`<section>${tabla(k)}</section>`).join('');$('t-historial').innerHTML=tabla('historial');calc()}
+function pinta(){$('tablas').innerHTML=Object.keys(S).filter(k=>k!=='historial').map(k=>`<section>${tabla(k)}${k==='valores'?'<p>Escribe en «Aportación mensual» cuánto va a cada fila. Este botón lo suma al coste y al valor una sola vez al mes. Después corrige el valor con el que muestre tu bróker.</p><button class="main" data-apo="1">Sumar las aportaciones de este mes</button><p id="apm" role="status"></p>':''}</section>`).join('');$('t-historial').innerHTML=tabla('historial');calc()}
 function barras(filas,total){const max=Math.max(...filas.map(f=>Math.abs(f[1])),1);
 return filas.map(([l,v])=>`<div class="bar"><span>${l}</span><span><i style="width:${Math.abs(v)/max*100}%${v<0?';background:var(--neg)':''}"></i></span><span>${eur(v)}${total?`<br><small>${pct(v/total*100)}</small>`:''}</span></div>`).join('')}
 function calc(){
-const act=CATS.map(k=>[S[k][0],sum(k)]),A=act.reduce((a,x)=>a+x[1],0),P=sum('deudas'),neto=A-P;
-$('eq').innerHTML=`<div>Activos<b>${eur(A)}</b></div><div>menos deudas<b>${eur(P)}</b></div><div>Patrimonio neto<b${cls(neto)}>${eur(neto)}</b></div>`;
+const act=CATS.map(k=>[S[k][0],sum(k)]),A=act.reduce((a,x)=>a+x[1],0),L=sum('cuentas')+sum('efectivo');
+$('eq').innerHTML=`<div>Cuentas y efectivo<b${cls(L)}>${eur(L)}</b></div><div>más inversiones<b>${eur(A-L)}</b></div><div>Patrimonio<b${cls(A)}>${eur(A)}</b></div>`;
 $('dist').innerHTML=A>0?barras(act,A):'<p>Añade saldos o activos para ver el reparto.</p>';
 const meses=[...new Set(D.mov.map(r=>r.mes).filter(esMes))].sort().reverse();
 if(!meses.includes(mesSel))mesSel=meses[0]||'';
@@ -143,24 +145,30 @@ const tot=(m,t)=>D.mov.filter(r=>r.mes===m&&r.tipo===t).reduce((a,r)=>a+n(r.v),0
 const I=tot(mesSel,'Ingreso'),G=tot(mesSel,'Gasto');
 $('flujo').innerHTML=barras([['Ingresos',I],['Gastos',G]])+`<p>Diferencia: <b${cls(I-G)}>${eur(I-G)}</b>. Porcentaje de ahorro: <b>${pct(I>0?(I-G)/I*100:null)}</b></p>`+(meses.length?`<div class="wrap"><table><tr><th>Mes</th><th>Ingresos</th><th>Gastos</th><th>Diferencia</th><th>Ahorro</th></tr>${meses.map(m=>{const i=tot(m,'Ingreso'),g=tot(m,'Gasto');return `<tr><td>${m}</td><td>${eur(i)}</td><td>${eur(g)}</td><td${cls(i-g)}>${eur(i-g)}</td><td>${pct(i>0?(i-g)/i*100:null)}</td></tr>`}).join('')}</table></div>`:'');
 const inv=[...D.valores,...D.cripto].filter(r=>n(r.c)||n(r.v)||n(r.d));
-const fila=(l,c,v,d)=>{const g=v+d-c;return `<tr><td>${l}</td><td>${eur(c)}</td><td>${eur(v)}</td><td${cls(g)}>${eur(g)}</td><td${cls(g)}>${pct(c>0?g/c*100:null)}</td></tr>`};
-$('rent').innerHTML=inv.length?`<div class="wrap"><table><tr><th>Posición</th><th>Coste</th><th>Valor</th><th>Ganancia</th><th>Rentabilidad</th></tr>${inv.map(r=>fila(esc(r.n)||'Sin nombre',n(r.c),n(r.v),n(r.d))).join('')}${fila('<b>Total</b>',sum('valores','c')+sum('cripto','c'),sum('valores')+sum('cripto'),sum('valores','d')+sum('cripto','d'))}</table></div><p>Rentabilidad acumulada, no anual, antes de impuestos e inflación. No incluye posiciones ya vendidas.</p>`:'<p>Añade acciones, ETF o criptomonedas abajo.</p>';
-const h=D.historial.filter(r=>esMes(r.mes)).map(r=>({m:r.mes,v:n(r.a)-n(r.p)})).sort((a,b)=>a.m.localeCompare(b.m));
+const pos=(l,c,v,d)=>({l,c,v,g:v+d-c,r:c>0?(v+d-c)/c*100:null});
+const fila=(x,l)=>`<tr><td>${l}</td><td>${eur(x.c)}</td><td>${eur(x.v)}</td><td${cls(x.g)}>${eur(x.g)}</td><td${cls(x.g)}>${pct(x.r)}</td></tr>`;
+const[of,od]=rorden,lista=inv.map(r=>pos(r.n||'Sin nombre',n(r.c),n(r.v),n(r.d))).sort((a,b)=>of==='l'?od*a.l.localeCompare(b.l,'es'):a[of]===null?1:b[of]===null?-1:od*(a[of]-b[of]));
+const tt=pos('',sum('valores','c')+sum('cripto','c'),sum('valores')+sum('cripto'),sum('valores','d')+sum('cripto','d'));
+$('rent').innerHTML=inv.length?`<div class="wrap"><table><tr>${[['l','Posición'],['c','Coste'],['v','Valor'],['g','Ganancia'],['r','Rentabilidad']].map(([f,t])=>`<th><button data-rs="${f}">${t} ${of===f?od<0?'↓':'↑':'↕'}</button></th>`).join('')}</tr>${lista.map(x=>fila(x,esc(x.l))).join('')}${fila(tt,'<b>Total</b>')}</table></div><p>Rentabilidad acumulada, no anual, antes de impuestos e inflación. No incluye posiciones ya vendidas.</p>`:'<p>Añade acciones, ETF o criptomonedas abajo.</p>';
+const h=D.historial.filter(r=>esMes(r.mes)).map(r=>({m:r.mes,v:n(r.a)})).sort((a,b)=>a.m.localeCompare(b.m));
 if(!h.length){$('evo').innerHTML='<p>Aún no hay meses guardados.</p>';return}
 const min=Math.min(0,...h.map(x=>x.v)),max=Math.max(0,...h.map(x=>x.v)),r=max-min||1;
 const t=m=>{const[y,q]=m.split('-');return y*12+ +q},t0=t(h[0].m),dt=t(h.at(-1).m)-t0;
 const X=m=>dt?20+(t(m)-t0)/dt*560:300,Y=v=>20+(max-v)/r*160;
-$('evo').innerHTML=`<svg viewBox="0 0 600 210" role="img" aria-label="Evolución del patrimonio neto"><line x1="0" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${h.map(x=>X(x.m)+','+Y(x.v)).join(' ')}"/>${h.map(x=>`<circle cx="${X(x.m)}" cy="${Y(x.v)}" r="4" fill="var(--acc)"><title>${x.m}: ${eur(x.v)}</title></circle>`).join('')}<text x="0" y="12">Máx. ${eur(max)}</text><text x="0" y="205">${h[0].m}</text><text x="600" y="205" text-anchor="end">${h.at(-1).m}: ${eur(h.at(-1).v)}</text></svg>`}
+$('evo').innerHTML=`<svg viewBox="0 0 600 210" role="img" aria-label="Evolución del patrimonio"><line x1="0" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${h.map(x=>X(x.m)+','+Y(x.v)).join(' ')}"/>${h.map(x=>`<circle cx="${X(x.m)}" cy="${Y(x.v)}" r="4" fill="var(--acc)"><title>${x.m}: ${eur(x.v)}</title></circle>`).join('')}<text x="0" y="12">Máx. ${eur(max)}</text><text x="0" y="205">${h[0].m}</text><text x="600" y="205" text-anchor="end">${h.at(-1).m}: ${eur(h.at(-1).v)}</text></svg>`}
 document.addEventListener('input',e=>{const d=e.target.dataset;if(!d.k)return;const v=e.target.value,f=S[d.k][1].find(c=>c[0]===d.f);
 D[d.k][d.i][d.f]=v;e.target.classList.toggle('bad',(f[2]==='n'&&isNaN(num(v)))||(f[2]==='m'&&!!v&&!esMes(v)));save();calc()});
 $('mes').onchange=e=>{mesSel=e.target.value;calc()};
 function confirmar(b){if(b.dataset.ok)return true;const t=b.textContent;b.dataset.ok=1;b.textContent='Pulsa otra vez para confirmar';setTimeout(()=>{delete b.dataset.ok;b.textContent=t},3000);return false}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{add,del,i}=b.dataset;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{add,del,i,sort,rs,f,apo}=b.dataset;
+if(sort){ordena(sort,f);save();pinta();return}
+if(rs){rorden=[rs,rorden[0]===rs?-rorden[1]:rs==='l'?1:-1];calc();return}
+if(apo){if(!confirmar(b))return;let s=0;for(const k of ['valores','cripto'])for(const r of D[k]){const a=n(r.a);if(a>0&&r.u!==hoy()){r.c=fmt(n(r.c)+a);r.v=fmt(n(r.v)+a);r.u=hoy();s+=a}}save();pinta();$('apm').textContent=s?'Sumados '+eur(s)+'.':'Nada que sumar: ya lo hiciste este mes o falta la aportación.';return}
 if(add){const r=Object.fromEntries(S[add][1].map(c=>[c[0],c[2]==='m'?hoy():c[2]==='s'?'Gasto':'']));D[add].push(r);save();pinta()}
 else if(del&&confirmar(b)){D[del].splice(i,1);save();pinta()}});
-$('foto').onclick=()=>{const a=CATS.reduce((s,k)=>s+sum(k),0),p=sum('deudas');
-if(!a&&!p){$('evo').innerHTML='<p>Primero introduce tus saldos o deudas.</p>';return}
-const r={mes:hoy(),a:a.toFixed(2).replace('.',','),p:p.toFixed(2).replace('.',',')},j=D.historial.findIndex(x=>x.mes===r.mes);
+$('foto').onclick=()=>{const a=CATS.reduce((s,k)=>s+sum(k),0);
+if(!a){$('evo').innerHTML='<p>Primero introduce tus saldos.</p>';return}
+const r={mes:hoy(),a:fmt(a)},j=D.historial.findIndex(x=>x.mes===r.mes);
 j<0?D.historial.push(r):D.historial[j]=r;save();pinta()};
 $('gen').onclick=async()=>{if(!key)return;$('copia').value=await cifra(JSON.stringify(D),key,salt);$('copia').select();$('msg').textContent='Copia cifrada y seleccionada. Para abrirla necesitarás tu contraseña actual.'};
 $('rest').onclick=async e=>{if(!confirmar(e.target))return;let v=null;try{let o=JSON.parse($('copia').value);if(o.c)o=JSON.parse(await descifra(o,await clave(pass,bin(o.s))));if(Object.keys(S).some(k=>k in o))v=valida(o)}catch(x){}
