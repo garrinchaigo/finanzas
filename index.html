@@ -41,6 +41,10 @@ svg{width:100%;height:auto;display:block}
 svg text{fill:var(--mut);font-size:11px}
 textarea{min-height:110px}
 th button{border:0;background:none;padding:0;color:inherit}
+input[type=checkbox]{width:auto;min-width:0;margin-right:6px;vertical-align:middle}
+.lg{position:relative;display:inline-grid;place-items:center;width:24px;height:24px;margin-right:6px;border-radius:50%;background:var(--line);font-size:13px;vertical-align:middle}
+.lg img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;background:#fff}
+tr.off{opacity:.45}
 #aviso{color:var(--neg);font-weight:600}
 #lock{max-width:340px;margin:auto;padding:48px 14px;display:grid;gap:10px}
 [hidden]{display:none!important}
@@ -86,6 +90,14 @@ historial:['Meses guardados',[M,N('a','Patrimonio')]]};
 const CATS=['cuentas','efectivo','valores','cripto'];
 let orden={},rorden=['r',-1];
 const fmt=x=>x.toFixed(2).replace('.',',');
+const fuera=new Set();let filas=[];
+const WEBS='apple:apple.com|microsoft:microsoft.com|nvidia:nvidia.com|amazon:amazon.com|alphabet,google:abc.xyz|meta,facebook:meta.com|tesla:tesla.com|netflix:netflix.com|amd,advanced micro:amd.com|intel:intel.com|broadcom:broadcom.com|asml:asml.com|taiwan semi,tsmc:tsmc.com|palantir:palantir.com|coca-cola,coca cola:coca-colacompany.com|pepsi,pepsico:pepsico.com|mcdonald:mcdonalds.com|nike:nike.com|adidas:adidas.com|disney:thewaltdisneycompany.com|visa:visa.com|mastercard:mastercard.com|paypal:paypal.com|jpmorgan:jpmorganchase.com|berkshire:berkshirehathaway.com|johnson:jnj.com|procter:pg.com|walmart:walmart.com|costco:costco.com|uber:uber.com|airbnb:airbnb.com|spotify:spotify.com|sony:sony.com|samsung:samsung.com|lvmh:lvmh.com|ferrari:ferrari.com|inditex:inditex.com|iberdrola:iberdrola.com|santander:santander.com|bbva:bbva.com|telefonica,telefónica:telefonica.com|repsol:repsol.com|caixabank:caixabank.com|sap:sap.com|siemens:siemens.com|novo nordisk:novonordisk.com|ishares:ishares.com|vanguard:vanguard.com|xtrackers:dws.com|amundi,lyxor:amundi.com|invesco:invesco.com|spdr:ssga.com|vaneck:vaneck.com|wisdomtree:wisdomtree.com|hsbc:hsbc.com'.split('|').map(x=>{const[a,d]=x.split(':');return[new RegExp('(^|[^a-z])('+a.replace(/,/g,'|')+')([^a-z]|$)','i'),d]});
+const LINGOTE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7h10l5 11H2z" fill="#e0a91b"/><path d="M7 7h10l1.5 3.5h-13z" fill="#ffd95a"/></svg>';
+const ETF='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#0b6e67"/><path d="M6 17v-4h3v4zm4.5 0V9h3v8zM15 17V6h3v11z" fill="#fff"/></svg>';
+function logo(r){const nom=(r.n||'').trim(),ini=esc(nom.charAt(0).toUpperCase()||'?'),ico=t=>`<span class="lg">${t}</span>`;
+if(/bitcoin|\bbtc\b/i.test(nom))return ico('₿');if(/ethereum|\beth\b/i.test(nom))return ico('Ξ');if(/\boro\b|\bgold\b/i.test(nom))return ico(LINGOTE);
+if(/\b(etfs?|ucits|msci|s&p|stoxx|ftse|nasdaq.?100|ishares|vanguard|xtrackers|amundi|lyxor|spdr|vaneck|wisdomtree)\b|\((acc|dist)\)/i.test(nom))return ico(ETF);
+const w=WEBS.find(x=>x[0].test(nom));return ico(w?`${ini}<img src="https://www.google.com/s2/favicons?sz=64&domain=${w[1]}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:ini)}
 function ordena(k,f){const tp=S[k][1].find(c=>c[0]===f)[2],id=k+f,dir=orden[id]=orden[id]?-orden[id]:tp==='n'?-1:1;D[k].sort((a,b)=>dir*(tp==='n'?n(a[f])-n(b[f]):String(a[f]).localeCompare(String(b[f]),'es')))}
 let D={},guardar=true,mesSel='';
 for(const k in S)D[k]=[];
@@ -130,7 +142,7 @@ return `<h2>${t}</h2>${nota?`<p>${nota}</p>`:''}<div class="wrap"><table><thead>
 const at=`data-k="${k}" data-i="${i}" data-f="${f}" aria-label="${l}"`;
 if(tp==='s')return `<td><select ${at}>${['Ingreso','Gasto'].map(o=>`<option${r[f]===o?' selected':''}>${o}</option>`).join('')}</select></td>`;
 const mal=(tp==='n'&&isNaN(num(r[f])))||(tp==='m'&&r[f]&&!esMes(r[f]));
-return `<td><input ${at}${mal?' class="bad"':''} value="${esc(r[f])}"${tp==='n'?' inputmode="decimal" placeholder="0"':tp==='m'?' placeholder="AAAA-MM"':' placeholder="Escribe aquí"'}></td>`}).join('')}<td><button data-del="${k}" data-i="${i}">Borrar</button></td></tr>`).join('')||`<tr><td colspan="${cols.length+1}">Sin datos todavía.</td></tr>`}</tbody></table></div><button class="add" data-add="${k}">Añadir fila</button>`}
+return `<td>${f==='n'&&(k==='valores'||k==='cripto')?logo(r):''}<input ${at}${f==='n'&&(k==='valores'||k==='cripto')?' style="width:170px"':''}${mal?' class="bad"':''} value="${esc(r[f])}"${tp==='n'?' inputmode="decimal" placeholder="0"':tp==='m'?' placeholder="AAAA-MM"':' placeholder="Escribe aquí"'}></td>`}).join('')}<td><button data-del="${k}" data-i="${i}">Borrar</button></td></tr>`).join('')||`<tr><td colspan="${cols.length+1}">Sin datos todavía.</td></tr>`}</tbody></table></div><button class="add" data-add="${k}">Añadir fila</button>`}
 function pinta(){$('tablas').innerHTML=Object.keys(S).filter(k=>k!=='historial').map(k=>`<section>${tabla(k)}${k==='valores'?'<p>Escribe en «Aportación mensual» cuánto va a cada fila. Este botón lo suma al coste y al valor una sola vez al mes. Después corrige el valor con el que muestre tu bróker.</p><button class="main" data-apo="1">Sumar las aportaciones de este mes</button><p id="apm" role="status"></p>':''}</section>`).join('');$('t-historial').innerHTML=tabla('historial');calc()}
 function barras(filas,total){const max=Math.max(...filas.map(f=>Math.abs(f[1])),1);
 return filas.map(([l,v])=>`<div class="bar"><span>${l}</span><span><i style="width:${Math.abs(v)/max*100}%${v<0?';background:var(--neg)':''}"></i></span><span>${eur(v)}${total?`<br><small>${pct(v/total*100)}</small>`:''}</span></div>`).join('')}
@@ -146,10 +158,12 @@ const I=tot(mesSel,'Ingreso'),G=tot(mesSel,'Gasto');
 $('flujo').innerHTML=barras([['Ingresos',I],['Gastos',G]])+`<p>Diferencia: <b${cls(I-G)}>${eur(I-G)}</b>. Porcentaje de ahorro: <b>${pct(I>0?(I-G)/I*100:null)}</b></p>`+(meses.length?`<div class="wrap"><table><tr><th>Mes</th><th>Ingresos</th><th>Gastos</th><th>Diferencia</th><th>Ahorro</th></tr>${meses.map(m=>{const i=tot(m,'Ingreso'),g=tot(m,'Gasto');return `<tr><td>${m}</td><td>${eur(i)}</td><td>${eur(g)}</td><td${cls(i-g)}>${eur(i-g)}</td><td>${pct(i>0?(i-g)/i*100:null)}</td></tr>`}).join('')}</table></div>`:'');
 const inv=[...D.valores,...D.cripto].filter(r=>n(r.c)||n(r.v)||n(r.d));
 const pos=(l,c,v,d)=>({l,c,v,g:v+d-c,r:c>0?(v+d-c)/c*100:null});
-const fila=(x,l)=>`<tr><td>${l}</td><td>${eur(x.c)}</td><td>${eur(x.v)}</td><td${cls(x.g)}>${eur(x.g)}</td><td${cls(x.g)}>${pct(x.r)}</td></tr>`;
-const[of,od]=rorden,lista=inv.map(r=>pos(r.n||'Sin nombre',n(r.c),n(r.v),n(r.d))).sort((a,b)=>of==='l'?od*a.l.localeCompare(b.l,'es'):a[of]===null?1:b[of]===null?-1:od*(a[of]-b[of]));
-const tt=pos('',sum('valores','c')+sum('cripto','c'),sum('valores')+sum('cripto'),sum('valores','d')+sum('cripto','d'));
-$('rent').innerHTML=inv.length?`<div class="wrap"><table><tr>${[['l','Posición'],['c','Coste'],['v','Valor'],['g','Ganancia'],['r','Rentabilidad']].map(([f,t])=>`<th><button data-rs="${f}">${t} ${of===f?od<0?'↓':'↑':'↕'}</button></th>`).join('')}</tr>${lista.map(x=>fila(x,esc(x.l))).join('')}${fila(tt,'<b>Total</b>')}</table></div><p>Rentabilidad acumulada, no anual, antes de impuestos e inflación. No incluye posiciones ya vendidas.</p>`:'<p>Añade acciones, ETF o criptomonedas abajo.</p>';
+const fila=(x,l,cl='')=>`<tr class="${cl}"><td>${l}</td><td>${eur(x.c)}</td><td>${eur(x.v)}</td><td${cls(x.g)}>${eur(x.g)}</td><td${cls(x.g)}>${pct(x.r)}</td></tr>`;
+const[of,od]=rorden,lista=inv.map(r=>({...pos(r.n||'Sin nombre',n(r.c),n(r.v),n(r.d)),o:r})).sort((a,b)=>of==='l'?od*a.l.localeCompare(b.l,'es'):a[of]===null?1:b[of]===null?-1:od*(a[of]-b[of]));
+filas=lista.map(x=>x.o);
+const dentro=inv.filter(r=>!fuera.has(r)),suma=f=>dentro.reduce((a,r)=>a+n(r[f]),0),quit=inv.length-dentro.length;
+const tt=pos('',suma('c'),suma('v'),suma('d'));
+$('rent').innerHTML=inv.length?`<div class="wrap"><table><tr>${[['l','Posición'],['c','Coste'],['v','Valor'],['g','Ganancia'],['r','Rentabilidad']].map(([f,t])=>`<th><button data-rs="${f}">${t} ${of===f?od<0?'↓':'↑':'↕'}</button></th>`).join('')}</tr>${lista.map((x,j)=>fila(x,`<input type="checkbox" data-ver="${j}" aria-label="Incluir en el total"${fuera.has(x.o)?'':' checked'}>${logo(x.o)}${esc(x.l)}`,fuera.has(x.o)?'off':'')).join('')}${fila(tt,quit?`<b>Total sin ${quit}</b>`:'<b>Total</b>')}</table></div><p>Desmarca una posición para quitarla del total de esta tabla. No se borra ni cambia tu patrimonio.</p><p>Rentabilidad acumulada, no anual, antes de impuestos e inflación. No incluye posiciones ya vendidas.</p>`:'<p>Añade acciones, ETF o criptomonedas abajo.</p>';
 const h=D.historial.filter(r=>esMes(r.mes)).map(r=>({m:r.mes,v:n(r.a)})).sort((a,b)=>a.m.localeCompare(b.m));
 if(!h.length){$('evo').innerHTML='<p>Aún no hay meses guardados.</p>';return}
 const min=Math.min(0,...h.map(x=>x.v)),max=Math.max(0,...h.map(x=>x.v)),r=max-min||1;
@@ -158,6 +172,8 @@ const X=m=>dt?20+(t(m)-t0)/dt*560:300,Y=v=>20+(max-v)/r*160;
 $('evo').innerHTML=`<svg viewBox="0 0 600 210" role="img" aria-label="Evolución del patrimonio"><line x1="0" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${h.map(x=>X(x.m)+','+Y(x.v)).join(' ')}"/>${h.map(x=>`<circle cx="${X(x.m)}" cy="${Y(x.v)}" r="4" fill="var(--acc)"><title>${x.m}: ${eur(x.v)}</title></circle>`).join('')}<text x="0" y="12">Máx. ${eur(max)}</text><text x="0" y="205">${h[0].m}</text><text x="600" y="205" text-anchor="end">${h.at(-1).m}: ${eur(h.at(-1).v)}</text></svg>`}
 document.addEventListener('input',e=>{const d=e.target.dataset;if(!d.k)return;const v=e.target.value,f=S[d.k][1].find(c=>c[0]===d.f);
 D[d.k][d.i][d.f]=v;e.target.classList.toggle('bad',(f[2]==='n'&&isNaN(num(v)))||(f[2]==='m'&&!!v&&!esMes(v)));save();calc()});
+document.addEventListener('change',e=>{const j=e.target.dataset.ver;if(j===undefined)return;const r=filas[j];e.target.checked?fuera.delete(r):fuera.add(r);calc()});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.f==='n'&&(d.k==='valores'||d.k==='cripto'))e.target.previousElementSibling.outerHTML=logo(D[d.k][d.i])});
 $('mes').onchange=e=>{mesSel=e.target.value;calc()};
 function confirmar(b){if(b.dataset.ok)return true;const t=b.textContent;b.dataset.ok=1;b.textContent='Pulsa otra vez para confirmar';setTimeout(()=>{delete b.dataset.ok;b.textContent=t},3000);return false}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{add,del,i,sort,rs,f,apo}=b.dataset;
